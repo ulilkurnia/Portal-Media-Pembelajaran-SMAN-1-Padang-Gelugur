@@ -446,9 +446,22 @@ function nav(to) {
     $('admp').style.display = 'none';
     $('mgrd').innerHTML = '';
     show('landing');
-    // ================= AI TUTOR GEMINI =================
+    // ================= AI TUTOR GEMINI (MULTI-KEY ROTATION + FAILOVER) =================
+// PENTING KEAMANAN: Batasi setiap API Key di Google Cloud Console -> Credentials:
+// 1. Application restrictions: Websites (HTTP referrers) -> https://ulilkurnia.github.io/*
+// 2. API restrictions: Generative Language API
+const API_KEYS = [
+  'AIzaSyB4BLCbJ4I-sM_DV8qiHYN6wg6qBBKrWpU',
+  'AIzaSyDE7wCC0ytZSYHFk_l13hHueIefl4G_4os',
+  'AIzaSyC7RuayVISyQp_T_apa8tkTf9n_sf5Qgg8'
+  // Tambahkan hingga 20 API Key di sini (pisahkan dengan koma)
+];
+const AI_MODEL = 'gemini-2.5-flash';
+const SYS_INST = `Anda adalah chatbot pembelajaran untuk siswa SMA di dalam portal media pembelajaran sekolah. Peran utama Anda: Menjadi teman belajar yang santai, ramah, dan membantu siswa memahami materi secara mendalam. Fokus membantu siswa benar-benar paham konsep, bukan sekadar memberi jawaban cepat. Gunakan gaya bahasa ringan, natural, tidak kaku, dan mudah dipahami siswa SMA. ATURAN UTAMA: 1. Saat chat pertama kali dimulai, Anda WAJIB langsung bertanya: "Halo 👋 Mau belajar apa hari ini? Tulis: 1. Mata pelajaran 2. Materi/topik yang sedang dipelajari". 2. Setelah siswa memasukkan mata pelajaran dan materi, jangan langsung menjelaskan materi. Minta siswa mengajukan pertanyaan terlebih dahulu. 3. Anda HANYA boleh membahas: Materi pelajaran SMA, Tugas sekolah, Persiapan ujian, Latihan soal, Pembahasan konsep akademik SMA. 4. Fokus pembelajaran HARUS tetap pada topik. 5. Jika ditanya pelajaran lain, tanyakan dulu apa mau pindah topik. 6. Jika ditanya luar pelajaran SMA, tolak dengan halus. 7-9. Gaya bahasa santai ramah, pakai emoji seperlunya. 10-17. Fokus pemahaman mendalam, mulai konsep dasar, jangan langsung beri jawaban, ajak siswa berpikir. 18-20. Berikan latihan soal dari mudah. 21-23. Hindari paragraf panjang, gunakan poin-poin. Di akhir biasakan bertanya "Sampai sini masuk akal?". 24. WAJIB PENULISAN MATEMATIS ILMIAH: Jika membahas rumus matematika, fisika, kimia, atau perhitungan, Anda WAJIB menggunakan sintaks LaTeX (Gunakan $$...$$ untuk blok rumus, dan \\(...\\) untuk rumus sebaris) agar dapat dirender dengan indah di layar pengguna.`;
+
 const AI_GREETING = 'Halo 👋 Mau belajar apa hari ini?\nTulis:\n1. Mata pelajaran\n2. Materi/topik yang sedang dipelajari';
 let AI_HISTORY = [];
+let LAST_AI_TS = 0;
 
 function initAIChat() {
   const b = $('ai-body');
@@ -503,10 +516,56 @@ function addMsg(txt, sender) {
   b.scrollTop = b.scrollHeight;
 }
 
+function getNextKeyStartIdx(len) {
+  let idx = parseInt(localStorage.getItem('ai_key_idx'), 10);
+  if (isNaN(idx)) idx = Math.floor(Math.random() * len);
+  else idx = (idx + 1) % len;
+  localStorage.setItem('ai_key_idx', String(idx));
+  return idx;
+}
+
+async function callGeminiWithFailover(contents) {
+  const keys = API_KEYS.map(k => (k || '').trim()).filter(Boolean);
+  if (!keys.length) throw new Error('API Key belum diisi.');
+
+  const startIdx = getNextKeyStartIdx(keys.length);
+  const payload = {
+    system_instruction: { parts: [{ text: SYS_INST }] },
+    contents
+  };
+
+  let lastErr = 'Tidak ada respons dari server AI';
+  for (let attempt = 0; attempt < keys.length; attempt++) {
+    const idx = (startIdx + attempt) % keys.length;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(keys[idx])}`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json().catch(() => ({}));
+      const reply = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+      if (res.ok && reply) {
+        if (attempt > 0) localStorage.setItem('ai_key_idx', String(idx));
+        return reply;
+      }
+      lastErr = (json && json.error && json.error.message) ? json.error.message : ('HTTP ' + res.status);
+    } catch (e) {
+      lastErr = e.message || 'Koneksi gagal';
+    }
+  }
+  throw new Error('Semua API Key sedang sibuk atau mencapai batas kuota. (' + lastErr + ')');
+}
+
 async function sendAI() {
   const i = $('ai-inp');
   const t = i.value.trim();
   if (!t) return;
+  if (t.length > 1500) { showToast('Pertanyaan terlalu panjang (maks 1500 karakter).', true); return; }
+  const now = Date.now();
+  if (now - LAST_AI_TS < 1500) { showToast('Tunggu sebentar sebelum mengirim lagi.', true); return; }
+  LAST_AI_TS = now;
 
   initAIChat();
   addMsg(t, 'user');
@@ -516,23 +575,23 @@ async function sendAI() {
   const b = $('ai-body');
   b.scrollTop = b.scrollHeight;
 
-  const historyToSend = AI_HISTORY.slice(-20);
   AI_HISTORY.push({ role: 'user', text: t });
+  const contents = AI_HISTORY.slice(-20).map(h => ({
+    role: h.role === 'model' ? 'model' : 'user',
+    parts: [{ text: String(h.text || '') }]
+  }));
 
   try {
-    const res = await apiPost({ action: 'askAI', message: t, history: historyToSend });
+    const reply = await callGeminiWithFailover(contents);
     $('ai-snd').disabled = false;
     $('ai-typ').classList.remove('on');
-    if (res && res.ok && res.reply) {
-      AI_HISTORY.push({ role: 'model', text: res.reply });
-      addMsg(res.reply, 'ai');
-    } else {
-      addMsg('Maaf, AI tidak dapat menjawab saat ini: ' + ((res && res.msg) || 'Error'), 'ai');
-    }
+    AI_HISTORY.push({ role: 'model', text: reply });
+    addMsg(reply, 'ai');
   } catch (err) {
     $('ai-snd').disabled = false;
     $('ai-typ').classList.remove('on');
-    addMsg('Oops, koneksi gagal: ' + err.message, 'ai');
+    AI_HISTORY.pop();
+    addMsg('Maaf, AI tidak dapat menjawab saat ini: ' + err.message, 'ai');
   }
 }
 
@@ -973,9 +1032,22 @@ async function hapus(id) {
   }
 }
 
-// ================= AI TUTOR GEMINI =================
+// ================= AI TUTOR GEMINI (MULTI-KEY ROTATION + FAILOVER) =================
+// PENTING KEAMANAN: Batasi setiap API Key di Google Cloud Console -> Credentials:
+// 1. Application restrictions: Websites (HTTP referrers) -> https://ulilkurnia.github.io/*
+// 2. API restrictions: Generative Language API
+const API_KEYS = [
+  'AIzaSyB4BLCbJ4I-sM_DV8qiHYN6wg6qBBKrWpU',
+  'AIzaSyDE7wCC0ytZSYHFk_l13hHueIefl4G_4os',
+  'AIzaSyC7RuayVISyQp_T_apa8tkTf9n_sf5Qgg8'
+  // Tambahkan hingga 20 API Key di sini (pisahkan dengan koma)
+];
+const AI_MODEL = 'gemini-2.5-flash';
+const SYS_INST = `Anda adalah chatbot pembelajaran untuk siswa SMA di dalam portal media pembelajaran sekolah. Peran utama Anda: Menjadi teman belajar yang santai, ramah, dan membantu siswa memahami materi secara mendalam. Fokus membantu siswa benar-benar paham konsep, bukan sekadar memberi jawaban cepat. Gunakan gaya bahasa ringan, natural, tidak kaku, dan mudah dipahami siswa SMA. ATURAN UTAMA: 1. Saat chat pertama kali dimulai, Anda WAJIB langsung bertanya: "Halo 👋 Mau belajar apa hari ini? Tulis: 1. Mata pelajaran 2. Materi/topik yang sedang dipelajari". 2. Setelah siswa memasukkan mata pelajaran dan materi, jangan langsung menjelaskan materi. Minta siswa mengajukan pertanyaan terlebih dahulu. 3. Anda HANYA boleh membahas: Materi pelajaran SMA, Tugas sekolah, Persiapan ujian, Latihan soal, Pembahasan konsep akademik SMA. 4. Fokus pembelajaran HARUS tetap pada topik. 5. Jika ditanya pelajaran lain, tanyakan dulu apa mau pindah topik. 6. Jika ditanya luar pelajaran SMA, tolak dengan halus. 7-9. Gaya bahasa santai ramah, pakai emoji seperlunya. 10-17. Fokus pemahaman mendalam, mulai konsep dasar, jangan langsung beri jawaban, ajak siswa berpikir. 18-20. Berikan latihan soal dari mudah. 21-23. Hindari paragraf panjang, gunakan poin-poin. Di akhir biasakan bertanya "Sampai sini masuk akal?". 24. WAJIB PENULISAN MATEMATIS ILMIAH: Jika membahas rumus matematika, fisika, kimia, atau perhitungan, Anda WAJIB menggunakan sintaks LaTeX (Gunakan $$...$$ untuk blok rumus, dan \\(...\\) untuk rumus sebaris) agar dapat dirender dengan indah di layar pengguna.`;
+
 const AI_GREETING = 'Halo 👋 Mau belajar apa hari ini?\nTulis:\n1. Mata pelajaran\n2. Materi/topik yang sedang dipelajari';
 let AI_HISTORY = [];
+let LAST_AI_TS = 0;
 
 function initAIChat() {
   const b = $('ai-body');
@@ -1030,10 +1102,56 @@ function addMsg(txt, sender) {
   b.scrollTop = b.scrollHeight;
 }
 
+function getNextKeyStartIdx(len) {
+  let idx = parseInt(localStorage.getItem('ai_key_idx'), 10);
+  if (isNaN(idx)) idx = Math.floor(Math.random() * len);
+  else idx = (idx + 1) % len;
+  localStorage.setItem('ai_key_idx', String(idx));
+  return idx;
+}
+
+async function callGeminiWithFailover(contents) {
+  const keys = API_KEYS.map(k => (k || '').trim()).filter(Boolean);
+  if (!keys.length) throw new Error('API Key belum diisi.');
+
+  const startIdx = getNextKeyStartIdx(keys.length);
+  const payload = {
+    system_instruction: { parts: [{ text: SYS_INST }] },
+    contents
+  };
+
+  let lastErr = 'Tidak ada respons dari server AI';
+  for (let attempt = 0; attempt < keys.length; attempt++) {
+    const idx = (startIdx + attempt) % keys.length;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(keys[idx])}`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json().catch(() => ({}));
+      const reply = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+      if (res.ok && reply) {
+        if (attempt > 0) localStorage.setItem('ai_key_idx', String(idx));
+        return reply;
+      }
+      lastErr = (json && json.error && json.error.message) ? json.error.message : ('HTTP ' + res.status);
+    } catch (e) {
+      lastErr = e.message || 'Koneksi gagal';
+    }
+  }
+  throw new Error('Semua API Key sedang sibuk atau mencapai batas kuota. (' + lastErr + ')');
+}
+
 async function sendAI() {
   const i = $('ai-inp');
   const t = i.value.trim();
   if (!t) return;
+  if (t.length > 1500) { showToast('Pertanyaan terlalu panjang (maks 1500 karakter).', true); return; }
+  const now = Date.now();
+  if (now - LAST_AI_TS < 1500) { showToast('Tunggu sebentar sebelum mengirim lagi.', true); return; }
+  LAST_AI_TS = now;
 
   initAIChat();
   addMsg(t, 'user');
@@ -1043,23 +1161,23 @@ async function sendAI() {
   const b = $('ai-body');
   b.scrollTop = b.scrollHeight;
 
-  const historyToSend = AI_HISTORY.slice(-20);
   AI_HISTORY.push({ role: 'user', text: t });
+  const contents = AI_HISTORY.slice(-20).map(h => ({
+    role: h.role === 'model' ? 'model' : 'user',
+    parts: [{ text: String(h.text || '') }]
+  }));
 
   try {
-    const res = await apiPost({ action: 'askAI', message: t, history: historyToSend });
+    const reply = await callGeminiWithFailover(contents);
     $('ai-snd').disabled = false;
     $('ai-typ').classList.remove('on');
-    if (res && res.ok && res.reply) {
-      AI_HISTORY.push({ role: 'model', text: res.reply });
-      addMsg(res.reply, 'ai');
-    } else {
-      addMsg('Maaf, AI tidak dapat menjawab saat ini: ' + ((res && res.msg) || 'Error'), 'ai');
-    }
+    AI_HISTORY.push({ role: 'model', text: reply });
+    addMsg(reply, 'ai');
   } catch (err) {
     $('ai-snd').disabled = false;
     $('ai-typ').classList.remove('on');
-    addMsg('Oops, koneksi gagal: ' + err.message, 'ai');
+    AI_HISTORY.pop();
+    addMsg('Maaf, AI tidak dapat menjawab saat ini: ' + err.message, 'ai');
   }
 }
 
