@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Portal Media Pembelajaran</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <style>
 :root{--g1:#0277BD;--g2:#0288D1;--g3:#29B6F6;--acc:#FFC107;--bg:#F0F8FF;--card:#fff;--sh:0 8px 24px rgba(2,119,189,.08);}
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -141,10 +144,43 @@ header h2{font-size:12px;font-weight:400;opacity:.85;margin-top:4px;}
 .info-box li strong{color:var(--g1);}
 
 /* TOAST & BTT */
-#toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,100px);background:#333;color:#fff;padding:12px 24px;border-radius:30px;font-size:14px;font-weight:600;opacity:0;transition:.3s;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none;text-align:center;}
+#toast{position:fixed;bottom:92px;left:50%;transform:translate(-50%,100px);background:#333;color:#fff;padding:12px 24px;border-radius:30px;font-size:14px;font-weight:600;opacity:0;transition:.3s;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none;text-align:center;}
 #toast.show{transform:translate(-50%,0);opacity:1;}
-#btt{position:fixed;bottom:24px;right:24px;width:48px;height:48px;background:var(--g2);color:#fff;border:none;border-radius:50%;font-size:20px;cursor:pointer;opacity:0;transform:scale(0);transition:.3s;z-index:90;box-shadow:0 4px 12px rgba(2,119,189,.3);display:flex;align-items:center;justify-content:center;}
+#btt{position:fixed;bottom:92px;right:20px;width:46px;height:46px;background:var(--g2);color:#fff;border:none;border-radius:50%;font-size:20px;cursor:pointer;opacity:0;transform:scale(0);transition:.3s;z-index:90;box-shadow:0 4px 12px rgba(2,119,189,.3);display:flex;align-items:center;justify-content:center;}
 #btt.show{opacity:1;transform:scale(1);}
+
+/* AI TUTOR CHAT */
+#ai-fab{position:fixed;bottom:22px;right:20px;width:58px;height:58px;background:linear-gradient(135deg,var(--g1),var(--g3));color:#fff;border:none;border-radius:50%;font-size:26px;cursor:pointer;z-index:95;box-shadow:0 8px 24px rgba(2,119,189,.4);display:flex;align-items:center;justify-content:center;transition:.25s;}
+#ai-fab:hover{transform:scale(1.08);}
+#ai-fab .ai-badge{position:absolute;top:-2px;right:-2px;width:16px;height:16px;background:#4CAF50;border-radius:50%;border:2px solid var(--bg);}
+#ai-box{display:none;position:fixed;bottom:92px;right:20px;width:360px;height:510px;background:#fff;border-radius:22px;box-shadow:0 16px 48px rgba(0,0,0,.22);z-index:200;flex-direction:column;overflow:hidden;border:1.5px solid #B3E5FC;animation:pop .25s ease;}
+#ai-box.on{display:flex;}
+.ai-head{background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;}
+.ai-head-info{display:flex;align-items:center;gap:10px;}
+.ai-avatar{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.ai-head-text{display:flex;flex-direction:column;}
+.ai-head-text b{font-size:14.5px;font-weight:800;}
+.ai-head-text span{font-size:11px;opacity:.85;}
+.ai-hbtns{display:flex;gap:6px;}
+.ai-hbtn{background:rgba(255,255,255,.18);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;}
+.ai-hbtn:hover{background:rgba(255,255,255,.32);}
+.ai-body{flex:1;padding:14px;overflow-y:auto;background:var(--bg);display:flex;flex-direction:column;gap:10px;}
+.msg{max-width:88%;padding:11px 14px;border-radius:16px;line-height:1.55;font-size:13.5px;word-break:break-word;white-space:pre-wrap;}
+.msg.ai{background:#fff;color:#222;align-self:flex-start;border-bottom-left-radius:4px;border:1px solid #E1F5FE;box-shadow:0 2px 6px rgba(0,0,0,.04);}
+.msg.user{background:linear-gradient(135deg,var(--g2),var(--g3));color:#fff;align-self:flex-end;border-bottom-right-radius:4px;}
+.msg .katex-display{margin:8px 0;overflow-x:auto;overflow-y:hidden;}
+.typing-dots{align-self:flex-start;background:#fff;border:1px solid #E1F5FE;padding:12px 16px;border-radius:16px;border-bottom-left-radius:4px;display:none;align-items:center;gap:5px;margin:0 14px 8px;}
+.typing-dots.on{display:flex;}
+.typing-dots span{width:7px;height:7px;border-radius:50%;background:var(--g2);animation:aiBounce 1.2s infinite;}
+.typing-dots span:nth-child(2){animation-delay:.2s;}
+.typing-dots span:nth-child(3){animation-delay:.4s;}
+@keyframes aiBounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+.ai-foot{padding:10px 12px;background:#fff;border-top:1px solid #E1F5FE;display:flex;gap:8px;align-items:center;}
+#ai-inp{flex:1;padding:10px 14px;border:1.5px solid #ddd;border-radius:20px;font-size:13.5px;outline:none;font-family:inherit;}
+#ai-inp:focus{border-color:var(--g2);}
+#ai-snd{width:40px;height:40px;min-width:40px;border-radius:50%;background:linear-gradient(135deg,var(--g2),var(--g3));color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;}
+#ai-snd:hover:not(:disabled){transform:scale(1.05);}
+#ai-snd:disabled{opacity:.5;cursor:not-allowed;}
 
 @media(max-width:580px){
   header h1{font-size:16px;}
@@ -153,6 +189,7 @@ header h2{font-size:12px;font-weight:400;opacity:.85;margin-top:4px;}
   .toolbar h3{font-size:15px;}
   .hp-warn{display:block;}
   .dc, .mpc, .fbar, .land-wrap, .info-box { box-shadow: none; border: 1px solid #e0e0e0; content-visibility: visible; transform: none !important; }
+  #ai-box{width:calc(100vw - 24px);right:12px;bottom:88px;height:70vh;}
 }
 </style>
 </head>
@@ -279,6 +316,34 @@ header h2{font-size:12px;font-weight:400;opacity:.85;margin-top:4px;}
 <div id="toast"></div>
 <button id="btt" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
+<!-- TUTOR BELAJAR GEMINI -->
+<button id="ai-fab" onclick="toggleAI()" title="Tutor Belajar Gemini" aria-label="Buka Tutor Belajar Gemini">
+  🤖<div class="ai-badge"></div>
+</button>
+<div id="ai-box" role="dialog" aria-label="Tutor Belajar Gemini">
+  <div class="ai-head">
+    <div class="ai-head-info">
+      <div class="ai-avatar">🤖</div>
+      <div class="ai-head-text">
+        <b>Tutor Belajar Gemini</b>
+        <span>Semua Mapel SMA · SMAN 1 Padang Gelugur</span>
+      </div>
+    </div>
+    <div class="ai-hbtns">
+      <button class="ai-hbtn" onclick="resetAI()" title="Mulai Topik Baru" aria-label="Reset Chat">🔄</button>
+      <button class="ai-hbtn" onclick="toggleAI()" title="Tutup" aria-label="Tutup Chat">✕</button>
+    </div>
+  </div>
+  <div class="ai-body" id="ai-body"></div>
+  <div class="typing-dots" id="ai-typ"><span></span><span></span><span></span></div>
+  <div class="ai-foot">
+    <input type="text" id="ai-inp" placeholder="Tulis mapel, topik, atau pertanyaan..." onkeypress="if(event.key==='Enter')sendAI()" aria-label="Input pertanyaan AI">
+    <button id="ai-snd" onclick="sendAI()" aria-label="Kirim pertanyaan">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
 <script>
 // ================= KONFIGURASI BACKEND GAS =================
 // Ganti URL di bawah ini dengan URL Web App hasil Deploy dari Google Apps Script
@@ -381,7 +446,97 @@ function nav(to) {
     $('admp').style.display = 'none';
     $('mgrd').innerHTML = '';
     show('landing');
-    history.pushState({ p: 'landing' }, '');
+    // ================= AI TUTOR GEMINI =================
+const AI_GREETING = 'Halo 👋 Mau belajar apa hari ini?\nTulis:\n1. Mata pelajaran\n2. Materi/topik yang sedang dipelajari';
+let AI_HISTORY = [];
+
+function initAIChat() {
+  const b = $('ai-body');
+  if (!b || b.children.length > 0) return;
+  AI_HISTORY = [{ role: 'model', text: AI_GREETING }];
+  addMsg(AI_GREETING, 'ai');
+}
+
+function toggleAI() {
+  const box = $('ai-box');
+  box.classList.toggle('on');
+  if (box.classList.contains('on')) {
+    initAIChat();
+    $('ai-inp').focus();
+  }
+}
+
+function resetAI() {
+  $('ai-body').innerHTML = '';
+  AI_HISTORY = [{ role: 'model', text: AI_GREETING }];
+  addMsg(AI_GREETING, 'ai');
+  $('ai-inp').focus();
+}
+
+function formatAIText(txt) {
+  const escHtml = (txt || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escHtml.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function addMsg(txt, sender) {
+  const b = $('ai-body');
+  const d = document.createElement('div');
+  d.className = 'msg ' + sender;
+  if (sender === 'ai') {
+    d.innerHTML = formatAIText(txt);
+    if (typeof renderMathInElement === 'function') {
+      renderMathInElement(d, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\(', right: '\\)', display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  } else {
+    d.textContent = txt;
+  }
+  b.appendChild(d);
+  b.scrollTop = b.scrollHeight;
+}
+
+async function sendAI() {
+  const i = $('ai-inp');
+  const t = i.value.trim();
+  if (!t) return;
+
+  initAIChat();
+  addMsg(t, 'user');
+  i.value = '';
+  $('ai-snd').disabled = true;
+  $('ai-typ').classList.add('on');
+  const b = $('ai-body');
+  b.scrollTop = b.scrollHeight;
+
+  const historyToSend = AI_HISTORY.slice(-20);
+  AI_HISTORY.push({ role: 'user', text: t });
+
+  try {
+    const res = await apiPost({ action: 'askAI', message: t, history: historyToSend });
+    $('ai-snd').disabled = false;
+    $('ai-typ').classList.remove('on');
+    if (res && res.ok && res.reply) {
+      AI_HISTORY.push({ role: 'model', text: res.reply });
+      addMsg(res.reply, 'ai');
+    } else {
+      addMsg('Maaf, AI tidak dapat menjawab saat ini: ' + ((res && res.msg) || 'Error'), 'ai');
+    }
+  } catch (err) {
+    $('ai-snd').disabled = false;
+    $('ai-typ').classList.remove('on');
+    addMsg('Oops, koneksi gagal: ' + err.message, 'ai');
+  }
+}
+
+history.pushState({ p: 'landing' }, '');
     saveState('landing');
   } else if (to === 'mapel') {
     stopIF();
@@ -815,6 +970,96 @@ async function hapus(id) {
     load(() => bukaUnit(UNIT));
   } catch (e) {
     showToast('❌ ' + e.message, true);
+  }
+}
+
+// ================= AI TUTOR GEMINI =================
+const AI_GREETING = 'Halo 👋 Mau belajar apa hari ini?\nTulis:\n1. Mata pelajaran\n2. Materi/topik yang sedang dipelajari';
+let AI_HISTORY = [];
+
+function initAIChat() {
+  const b = $('ai-body');
+  if (!b || b.children.length > 0) return;
+  AI_HISTORY = [{ role: 'model', text: AI_GREETING }];
+  addMsg(AI_GREETING, 'ai');
+}
+
+function toggleAI() {
+  const box = $('ai-box');
+  box.classList.toggle('on');
+  if (box.classList.contains('on')) {
+    initAIChat();
+    $('ai-inp').focus();
+  }
+}
+
+function resetAI() {
+  $('ai-body').innerHTML = '';
+  AI_HISTORY = [{ role: 'model', text: AI_GREETING }];
+  addMsg(AI_GREETING, 'ai');
+  $('ai-inp').focus();
+}
+
+function formatAIText(txt) {
+  const escHtml = (txt || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escHtml.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function addMsg(txt, sender) {
+  const b = $('ai-body');
+  const d = document.createElement('div');
+  d.className = 'msg ' + sender;
+  if (sender === 'ai') {
+    d.innerHTML = formatAIText(txt);
+    if (typeof renderMathInElement === 'function') {
+      renderMathInElement(d, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\(', right: '\\)', display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  } else {
+    d.textContent = txt;
+  }
+  b.appendChild(d);
+  b.scrollTop = b.scrollHeight;
+}
+
+async function sendAI() {
+  const i = $('ai-inp');
+  const t = i.value.trim();
+  if (!t) return;
+
+  initAIChat();
+  addMsg(t, 'user');
+  i.value = '';
+  $('ai-snd').disabled = true;
+  $('ai-typ').classList.add('on');
+  const b = $('ai-body');
+  b.scrollTop = b.scrollHeight;
+
+  const historyToSend = AI_HISTORY.slice(-20);
+  AI_HISTORY.push({ role: 'user', text: t });
+
+  try {
+    const res = await apiPost({ action: 'askAI', message: t, history: historyToSend });
+    $('ai-snd').disabled = false;
+    $('ai-typ').classList.remove('on');
+    if (res && res.ok && res.reply) {
+      AI_HISTORY.push({ role: 'model', text: res.reply });
+      addMsg(res.reply, 'ai');
+    } else {
+      addMsg('Maaf, AI tidak dapat menjawab saat ini: ' + ((res && res.msg) || 'Error'), 'ai');
+    }
+  } catch (err) {
+    $('ai-snd').disabled = false;
+    $('ai-typ').classList.remove('on');
+    addMsg('Oops, koneksi gagal: ' + err.message, 'ai');
   }
 }
 
